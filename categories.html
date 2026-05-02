@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="manifest" href="manifest.json">
+    <title>Categories</title>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', sans-serif;
+            background: #0f0f1a;
+            color: white;
+        }
+
+        /* Container */
+        .container {
+            padding: 20px;
+            padding-bottom: 100px;
+        }
+
+        .header {
+            font-size: 22px;
+            margin-bottom: 20px;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 8px;
+            border-radius: 20px;
+            border: none;
+            background: #1c1c2e;
+            color: #aaa;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .tab-btn.active-expense {
+            background: #ff4d6d;
+            color: white;
+        }
+
+        .tab-btn.active-income {
+            background: #00c896;
+            color: white;
+        }
+
+        /* Category Card */
+        .category-card {
+            background: #1c1c2e;
+            padding: 15px;
+            border-radius: 15px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            text-decoration: none;
+            color: white;
+            transition: 0.2s;
+        }
+
+        .category-card:hover {
+            transform: scale(1.02);
+            background: #23233a;
+        }
+
+        .category-left {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .category-name {
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+
+        .category-count {
+            font-size: 12px;
+            color: #888;
+        }
+
+        .category-amount {
+            font-weight: bold;
+        }
+
+        .expense {
+            color: #ff4d6d;
+        }
+
+        .income {
+            color: #00c896;
+        }
+
+        /* Floating Add Button */
+        .floating-btn {
+            position: fixed;
+            bottom: 80px;
+            right: 20px;
+            width: 55px;
+            height: 55px;
+            border-radius: 50%;
+            border: none;
+            font-size: 28px;
+            background: linear-gradient(135deg, #6a11cb, #2575fc);
+            color: white;
+            cursor: pointer;
+        }
+
+        /* Back */
+        .back {
+            margin-top: 20px;
+        }
+
+        .back a {
+            color: #49a09d;
+            text-decoration: none;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">Categories</div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+        <button class="tab-btn active-expense">Expense</button>
+        <button class="tab-btn">Income</button>
+    </div>
+
+    <!-- Expense Categories -->
+    <a href="category_detail.html" class="category-card">
+        <div class="category-left">
+            <div class="category-name">Food</div>
+            <div class="category-count">12 transactions</div>
+        </div>
+        <div class="category-amount expense">₹4,500</div>
+    </a>
+
+    <a href="category_detail.html" class="category-card">
+        <div class="category-left">
+            <div class="category-name">Transport</div>
+            <div class="category-count">8 transactions</div>
+        </div>
+        <div class="category-amount expense">₹2,100</div>
+    </a>
+
+    <a href="category_detail.html" class="category-card">
+        <div class="category-left">
+            <div class="category-name">Shopping</div>
+            <div class="category-count">5 transactions</div>
+        </div>
+        <div class="category-amount expense">₹6,300</div>
+    </a>
+
+    <!-- Back -->
+    <div class="back">
+        <a href="dashboard.html">← Back to Dashboard</a>
+    </div>
+
+</div>
+
+<!-- Floating Add Button -->
+<button class="floating-btn">+</button>
+
+<script>
+// Authentication Guard
+if (!localStorage.getItem('token')) {
+    window.location.href = 'login.html';
+}
+</script>
+
+</body>
+</html>

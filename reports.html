@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<title>Reports</title>
+
+<style>
+
+body{
+margin:0;
+font-family:'Segoe UI',sans-serif;
+background:#0f0f1a;
+color:white;
+}
+
+/* Header */
+
+.header{
+padding:25px 20px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+
+.header h2{
+margin:0;
+}
+
+/* Summary cards */
+
+.summary{
+display:flex;
+gap:10px;
+margin:20px;
+}
+
+.summary-card{
+flex:1;
+background:#1c1c2e;
+padding:15px;
+border-radius:15px;
+text-align:center;
+}
+
+.income{
+color:#00c896;
+}
+
+.expense{
+color:#ff4d6d;
+}
+
+/* Chart */
+
+.chart-card{
+margin:20px;
+padding:20px;
+border-radius:18px;
+background:#1c1c2e;
+text-align:center;
+}
+
+.pie-chart{
+width:200px;
+height:200px;
+border-radius:50%;
+margin:20px auto;
+background:conic-gradient(#00c896 0% 50%, #ff4d6d 50% 100%);
+}
+
+/* Category list */
+
+.category-list{
+margin:20px;
+}
+
+.category-item{
+background:#1c1c2e;
+padding:15px;
+border-radius:15px;
+margin-bottom:10px;
+display:flex;
+justify-content:space-between;
+cursor:pointer; /* 👈 added */
+}
+
+/* Bottom nav */
+
+.bottom-nav{
+position:fixed;
+bottom:0;
+width:100%;
+background:#141422;
+display:flex;
+justify-content:space-around;
+padding:12px 0;
+border-top:1px solid #222;
+}
+
+.bottom-nav a{
+color:#888;
+text-decoration:none;
+font-size:13px;
+}
+
+.bottom-nav a.active{
+color:#49a09d;
+}
+
+.top-actions{
+    margin:20px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    align-items:center;
+}
+
+.action-btn{
+    width:100%;
+    padding:18px 20px;
+    border-radius:18px;
+    border:none;
+    background: linear-gradient(135deg, #2575fc, #3a7bd5);
+    color:white;
+    font-size:16px;
+    text-align:center;
+    cursor:pointer;
+    text-decoration:none;
+    display:inline-flex;
+    justify-content:center;
+    align-items:center;
+    transition:0.3s;
+    box-sizing:border-box;
+}
+
+.action-btn:hover{
+    transform:scale(1.02);
+    background: linear-gradient(135deg, #1d5ed6, #2f6ad1);
+}
+
+.pie-chart{
+width:200px;
+height:200px;
+border-radius:50%;
+margin:20px auto;
+transition:background 1s ease;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="header">
+<h2>Reports 📊</h2>
+</div>
+<div class="top-actions">
+
+    <a href="transactions.html" class="action-btn">
+        View All Transactions
+    </a>
+
+    <button id="viewMonthlyBtn" class="action-btn">
+        March 2026 ▼
+    </button>
+
+</div>
+
+<!-- Income Expense Summary -->
+
+<div class="summary">
+
+<div class="summary-card">
+<div>Total Income</div>
+<div class="income" id="totalIncome"></div>
+</div>
+
+<div class="summary-card">
+<div>Total Expense</div>
+<div class="expense" id="totalExpense"></div>
+</div>
+
+</div>
+
+<!-- Chart -->
+
+<div class="chart-card">
+<h3>Income vs Expense</h3>
+
+<div class="pie-chart" id="pieChart"></div>
+
+<div id="chartLabels" style="margin-top:10px;font-size:14px;color:#aaa;">
+Income: <span id="incomePercent">0%</span> |
+Expense: <span id="expensePercent">0%</span>
+</div>
+
+</div>
+
+<!-- Category totals -->
+
+<div class="category-list" id="categoryList"></div>
+
+<div class="bottom-nav">
+<a href="dashboard.html">Home</a>
+<a href="add.html">Add</a>
+<a href="budget.html">Budget</a>
+<a href="reports.html" class="active">Reports</a>
+<a href="wallet.html">Wallet</a>
+<a href="profile.html">Profile</a>
+</div>
+
+<script>
+
+// Authentication Guard
+if (!localStorage.getItem('token')) {
+    window.location.href = 'login.html';
+}
+
+// 1. Get Global Currency
+const userCurrency = localStorage.getItem("userCurrency") || "₹";
+
+const API = "http://10.62.254.115:3000/api/transactions";
+
+// Helper function to get auth headers
+function getAuthHeaders() {
+    const token = localStorage.getItem('token');
+    return {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+    };
+}
+
+const btn = document.getElementById("viewMonthlyBtn");
+
+// Set Month/Year on button
+const now = new Date();
+const monthName = now.toLocaleString('default', { month: 'long' });
+const year = now.getFullYear();
+btn.innerText = monthName + " " + year + " ▼";
+
+/* Go to monthly report */
+btn.addEventListener("click", () => {
+    const month = new Date().getMonth();
+    window.location.href = "monthly_detail.html?month=" + month;
+});
+
+/* Load reports */
+async function loadReports() {
+    try {
+        const res = await fetch(API, {
+            headers: getAuthHeaders()
+        });
+        const data = await res.json();
+
+        let income = 0;
+        let expense = 0;
+        let categories = {};
+
+        /* Calculate totals */
+        data.forEach(t => {
+            const amt = Number(t.amount) || 0;
+            if (t.type === "income") {
+                income += amt;
+            } else if (t.type === "expense") {
+                expense += amt;
+                let catName = t.category || "Other";
+                if (!categories[catName]) {
+                    categories[catName] = 0;
+                }
+                categories[catName] += amt;
+            }
+        });
+
+        /* Show totals with dynamic currency */
+        document.getElementById("totalIncome").innerText = userCurrency + income.toLocaleString();
+        document.getElementById("totalExpense").innerText = userCurrency + expense.toLocaleString();
+
+        /* Update pie chart */
+        let total = income + expense;
+        let incomePercent = 0;
+        let expensePercent = 0;
+
+        if (total > 0) {
+            incomePercent = Math.round((income / total) * 100);
+            expensePercent = 100 - incomePercent; // Ensures it always adds up to 100
+        }
+
+        const pieChart = document.getElementById("pieChart");
+        if (total === 0) {
+            pieChart.style.background = "#2c2c44"; // Gray if no data
+        } else {
+            pieChart.style.background = `conic-gradient(
+                #00c896 0% ${incomePercent}%,
+                #ff4d6d ${incomePercent}% 100%
+            )`;
+        }
+
+        /* Show percentages */
+        document.getElementById("incomePercent").innerText = incomePercent + "%";
+        document.getElementById("expensePercent").innerText = expensePercent + "%";
+
+        /* Category list */
+        const list = document.getElementById("categoryList");
+        list.innerHTML = "";
+
+        if (Object.keys(categories).length === 0) {
+            list.innerHTML = "<p style='text-align:center; color:#888;'>No expense data available</p>";
+        }
+
+        for (let c in categories) {
+            const div = document.createElement("div");
+            div.className = "category-item";
+            div.onclick = function() {
+                window.location.href = "transactions.html?category=" + encodeURIComponent(c);
+            };
+
+            div.innerHTML = `
+                <span>${c}</span>
+                <span>${userCurrency}${categories[c].toLocaleString()}</span>
+            `;
+            list.appendChild(div);
+        }
+    } catch (err) {
+        console.error("Reports Error:", err);
+        // This prevents the page from staying blank if the API fails
+        document.getElementById("categoryList").innerHTML = "<p style='color:red; text-align:center;'>Error loading data</p>";
+    }
+}
+
+loadReports();
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, max-age=0, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <link rel="manifest" href="manifest.json">
+    <title>Register</title>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', sans-serif;
+            background: #0f0f1a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            color: white;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 400px;
+            background: #1c1c2e;
+            padding: 30px;
+            border-radius: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            text-align: center;
+            font-size: 13px;
+            color: #aaa;
+            margin-bottom: 25px;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            margin-bottom: 15px;
+            border-radius: 15px;
+            border: none;
+            background: #2c2c44;
+            color: white;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            border-radius: 25px;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        /* Register Button */
+        .register-btn {
+            background: linear-gradient(135deg, #6a11cb, #2575fc);
+            color: white;
+        }
+
+        /* Google Button */
+        .google-btn {
+            background: white;
+            color: black;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .google-btn img {
+            width: 18px;
+        }
+
+        /* Divider */
+        .divider {
+            text-align: center;
+            margin: 15px 0;
+            font-size: 12px;
+            color: #aaa;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 15px;
+            font-size: 13px;
+        }
+
+        .footer a {
+            color: #00c896;
+            text-decoration: none;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 100%;
+            width: 100%;
+            background: rgba(0,0,0,0.6);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: #1c1c2e;
+            padding: 25px;
+            border-radius: 20px;
+            text-align: center;
+            width: 80%;
+            max-width: 300px;
+        }
+
+        .modal-content button {
+            margin-top: 15px;
+            background: #00c896;
+            color: white;
+        }
+    </style>
+    <script src="toast.js"></script>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>Create Account 📝</h1>
+    <div class="subtitle">Start managing your finances today</div>
+
+    <form id="registerForm">
+        <input type="text" placeholder="Full Name" required>
+        <input type="email" placeholder="Email" required>
+        <input type="password" placeholder="Password" required>
+        <input type="password" placeholder="Confirm Password" required>
+
+        <button type="submit" class="register-btn">Register</button>
+    </form>
+
+    <div class="divider">OR</div>
+
+    <button class="google-btn" onclick="googleSignup()">
+        <img src="https://cdn-icons-png.flaticon.com/512/281/281764.png">
+        Sign up with Google
+    </button>
+
+    <div class="footer">
+        Already have an account?
+        <a href="login.html">Login</a>
+    </div>
+</div>
+
+<!-- Register Success Modal -->
+<div class="modal" id="registerModal">
+    <div class="modal-content">
+        <h3>Registration Successful 🎉</h3>
+        <p>Your account has been created.</p>
+        <button onclick="goToLogin()">Go to Login</button>
+    </div>
+</div>
+
+<script>
+    const AUTH_API = 'http://10.62.254.115:3000/api/auth';
+
+    document.getElementById("registerForm").addEventListener("submit", async function(e){
+        e.preventDefault();
+
+        const name = document.querySelector('input[placeholder="Full Name"]').value;
+        const email = document.querySelector('input[placeholder="Email"]').value;
+        const password = document.querySelector('input[placeholder="Password"]').value;
+        const confirmPassword = document.querySelector('input[placeholder="Confirm Password"]').value;
+
+        if (password !== confirmPassword) {
+            showToast('Passwords do not match!', 'error');
+            return;
+        }
+
+        if (name.trim() === '' || email.trim() === '' || password.trim() === '') {
+            showToast('All fields are required!', 'error');
+            return;
+        }
+
+        try {
+            const response = await fetch(`${AUTH_API}/register`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ name, email, password })
+            });
+
+            const text = await response.text();
+            let data;
+            try {
+                data = JSON.parse(text);
+            } catch (parseError) {
+                console.error('Invalid JSON response:', text);
+                showToast('Server returned invalid response: ' + text, 'error');
+                return;
+            }
+
+            if (response.ok) {
+                // Store JWT token and user data
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('userId', data.user._id);
+                localStorage.setItem('userName', data.user.name);
+                localStorage.setItem('userEmail', data.user.email);
+
+                console.log('✅ Registration successful!', data);
+                showToast('Account created successfully! Redirecting to login...', 'success');
+                
+                // Redirect to dashboard or login
+                setTimeout(() => {
+                    window.location.href = "dashboard.html";
+                }, 1000);
+            } else {
+                const message = data.error || data.message || 'Registration failed. Please try again.';
+                console.error('Registration failed:', data);
+                showToast(message, 'error');
+            }
+        } catch (error) {
+            console.error('Registration error:', error);
+            showToast('Registration failed: ' + error.message, 'error');
+        }
+    });
+
+    function googleSignup(){
+        const email = prompt('📧 Enter your Google email:');
+        if (!email) return;
+
+        const name = prompt('📝 Enter your full name:') || email.split('@')[0];
+
+        fetch(`${AUTH_API}/google-login`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ email, name })
+        })
+        .then(async response => {
+            const text = await response.text();
+            let data;
+            try {
+                data = JSON.parse(text);
+            } catch (parseError) {
+                data = { error: text || 'Invalid server response' };
+            }
+            if (response.ok && data.token) {
+                return data;
+            }
+            throw new Error(data.error || data.message || text || 'Google signup failed');
+        })
+        .then(data => {
+            localStorage.setItem('token', data.token);
+            localStorage.setItem('userId', data.user._id);
+            localStorage.setItem('userName', data.user.name);
+            localStorage.setItem('userEmail', data.user.email);
+
+            console.log('✅ Google signup successful!', data);
+            showToast('Account created successfully!', 'success');
+            
+            setTimeout(() => {
+                window.location.href = "dashboard.html";
+            }, 500);
+        })
+        .catch(error => {
+            console.error('Google signup error:', error);
+            showToast(error.message, 'error');
+        });
+    }
+
+    function goToLogin(){
+        window.location.href = "login.html";
+    }
+
+</script>
+
+</body>
+</html>

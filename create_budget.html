@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<title>Create Budget</title>
+
+<style>
+body{
+margin:0;
+font-family:'Segoe UI',sans-serif;
+background:#0f0f1a;
+color:white;
+}
+
+.container{
+padding:20px;
+}
+
+.header{
+font-size:22px;
+margin-bottom:20px;
+}
+
+input{
+width:100%;
+padding:12px;
+margin-bottom:15px;
+border:none;
+border-radius:10px;
+background:#1c1c2e;
+color:white;
+}
+
+button{
+width:100%;
+padding:12px;
+border:none;
+border-radius:10px;
+background:#2575fc;
+color:white;
+cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<script src="toast.js"></script>
+
+<div class="header">Create Budget</div>
+
+<input type="text" id="category" placeholder="Category (e.g. Food)">
+<input type="number" id="amount" placeholder="Budget amount">
+
+<button onclick="saveBudget()">Save Budget</button>
+
+</div>
+<script>
+// Authentication Guard
+if (!localStorage.getItem('token')) {
+    window.location.href = 'login.html';
+}
+
+// Use localhost to match your backend server
+const API = "http://10.62.254.115:3000/api/budgets";
+
+// Helper function to get auth headers
+function getAuthHeaders() {
+    const token = localStorage.getItem('token');
+    return {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+    };
+}
+
+const userCurrency = localStorage.getItem("userCurrency") || "₹";
+
+// Update input placeholder with currency on page load
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("amount").placeholder = `${userCurrency} 0`;
+});
+
+async function saveBudget() {
+    const category = document.getElementById("category").value.trim();
+    const amount = document.getElementById("amount").value;
+
+    if (!category || !amount) {
+        showToast('Please fill all fields', 'error');
+        return;
+    }
+
+    const budgetData = {
+        category: category,
+        amount: Number(amount)
+    };
+
+    try {
+        const response = await fetch(API, {
+            method: "POST",
+            headers: getAuthHeaders(),
+            body: JSON.stringify(budgetData)
+        });
+
+        if (response.ok) {
+            // Success! Redirect back to the budget list
+            window.location.href = "budget.html";
+        } else {
+            const error = await response.json();
+            showToast('Error: ' + (error.message || 'Failed to save budget'), 'error');
+        }
+    } catch (err) {
+        console.error("Save failed:", err);
+        showToast('Server connection failed. Is index.js running?', 'error');
+    }
+}
+</script>
+</body>
+</html>

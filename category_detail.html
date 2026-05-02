@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<title>Category Detail</title>
+
+<style>
+
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: #0f0f1a;
+    color: white;
+}
+
+/* Top Section */
+.top-section {
+    padding: 30px 20px 40px;
+    background: linear-gradient(135deg, #ff4d6d, #5f2c82);
+    border-bottom-left-radius: 30px;
+    border-bottom-right-radius: 30px;
+    animation: fadeDown 0.6s ease;
+}
+
+.top-section h2 {
+    margin: 0;
+}
+
+.total-amount {
+    margin-top: 10px;
+    font-size: 28px;
+    font-weight: bold;
+}
+
+/* Progress */
+.progress-container {
+    margin-top: 15px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 10px;
+    height: 8px;
+    overflow: hidden;
+}
+
+.progress-bar {
+    height: 8px;
+    width: 0%;
+    background: white;
+    border-radius: 10px;
+    transition: width 1s ease;
+}
+
+/* Transactions */
+.transactions {
+    margin-top: 20px;
+    padding-bottom: 80px;
+}
+
+.transaction-card {
+    background: #1c1c2e;
+    margin: 15px 20px;
+    padding: 15px;
+    border-radius: 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: 0.3s;
+    cursor: pointer;
+    animation: fadeUp 0.5s ease;
+}
+
+.transaction-card:hover {
+    transform: scale(1.03);
+    background: #23233a;
+}
+
+.left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #ff4d6d;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+}
+
+.transaction-info .title {
+    font-size: 14px;
+}
+
+.transaction-info .date {
+    font-size: 12px;
+    color: #aaa;
+}
+
+.amount {
+    font-weight: bold;
+    color: #ff4d6d;
+}
+
+/* Back */
+.back {
+    margin: 20px;
+}
+
+.back a {
+    color: #49a09d;
+    text-decoration: none;
+}
+
+/* Animations */
+@keyframes fadeUp {
+    from { opacity: 0; transform: translateY(15px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-15px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="top-section">
+    <h2 id="categoryTitle"></h2>
+    <div class="total-amount" id="totalAmount">₹ 0</div>
+
+    <div class="progress-container">
+        <div class="progress-bar" id="progressBar"></div>
+    </div>
+</div>
+
+<div class="transactions" id="transactionsContainer"></div>
+
+<div class="back">
+    <a href="transactions.html">← Back to Transactions</a>
+</div>
+
+<script>
+
+// Authentication Guard
+if (!localStorage.getItem('token')) {
+    window.location.href = 'login.html';
+}
+
+const API = "http://10.62.254.115:3000/api/transactions";
+
+// Helper function to get auth headers
+function getAuthHeaders() {
+    const token = localStorage.getItem('token');
+    return {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+    };
+}
+
+const userCurrency = localStorage.getItem("userCurrency") || "₹";
+
+const params = new URLSearchParams(window.location.search);
+const category = params.get("category");
+
+/* 🎯 Category Icons */
+const icons = {
+    food: "🍔",
+    groceries: "🛒",
+    transport: "🚗",
+    shopping: "🛍",
+    bills: "💡",
+    entertainment: "🎬",
+    travel: "✈️",
+    health: "🏥",
+    default: "💰"
+};
+
+/* Set Title with icon */
+const icon = icons[(category || "").toLowerCase()] || icons.default;
+document.getElementById("categoryTitle").innerText = category + " " + icon;
+
+/* Load Data */
+fetch(API, {
+    headers: getAuthHeaders()
+})
+.then(res => res.json())
+.then(data => {
+
+const filtered = data.filter(t => t.category === category);
+const container = document.getElementById("transactionsContainer");
+
+container.innerHTML = "";
+
+let total = 0;
+
+/* Calculate total */
+filtered.forEach(t => total += t.amount);
+
+/* Show total */
+document.getElementById("totalAmount").innerText = userCurrency + " " + total;
+
+/* Progress (out of total expenses) */
+let overall = data.reduce((sum, t) => sum + t.amount, 0);
+let percent = overall ? (total / overall) * 100 : 0;
+
+setTimeout(()=>{
+document.getElementById("progressBar").style.width = percent + "%";
+},200);
+
+/* Render transactions */
+filtered.forEach(t => {
+
+const div = document.createElement("div");
+div.className = "transaction-card";
+
+div.onclick = () => {
+    window.location.href = "transaction_detail.html?id=" + t._id;
+};
+
+const itemIcon = icons[(t.category || "").toLowerCase()] || icons.default;
+
+div.innerHTML = `
+<div class="left">
+    <div class="icon">${itemIcon}</div>
+    <div class="transaction-info">
+        <span class="title">${t.title || t.category}</span>
+        <span class="date">${new Date(t.date).toLocaleDateString()}</span>
+    </div>
+</div>
+
+<div class="amount">${userCurrency} ${t.amount}</div>
+`;
+
+container.appendChild(div);
+
+});
+
+});
+
+</script>
+
+</body>
+</html>

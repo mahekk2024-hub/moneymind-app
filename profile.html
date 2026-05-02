@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="manifest" href="manifest.json">
+    <title>MoneyMind Profile</title>
+    <style>
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: #0f0f1a; color: white; padding-bottom: 80px; }
+        .header { padding: 40px 20px 20px; text-align: center; }
+        .avatar { width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, #6a11cb, #2575fc); display: flex; align-items: center; justify-content: center; font-size: 30px; margin: 0 auto 15px; font-weight: bold; }
+        
+        .section-title { margin: 20px 20px 10px; font-size: 14px; color: #6a11cb; text-transform: uppercase; letter-spacing: 1px; font-weight: bold; }
+        .options { margin: 0 20px; }
+        .option-item { background: #1c1c2e; padding: 18px; border-radius: 15px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        
+        select, input[type="checkbox"] { background: #2c2c44; color: white; border: none; padding: 5px; border-radius: 5px; }
+        
+        .logout-btn { width: calc(100% - 40px); margin: 20px; padding: 15px; border-radius: 15px; border: none; background: #ff4d6d; color: white; font-weight: bold; cursor: pointer; }
+        
+        .bottom-nav { position: fixed; bottom: 0; width: 100%; background: #141422; display: flex; justify-content: space-around; padding: 15px 0; border-top: 1px solid #222; }
+        .bottom-nav a { color: #888; text-decoration: none; font-size: 12px; }
+        .bottom-nav a.active { color: #2575fc; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="avatar" id="avatarLetter">U</div>
+    <h2 id="displayName">User Name</h2>
+    <p id="displayEmail">user@example.com</p>
+</div>
+
+<div class="section-title">Preferences</div>
+<div class="options">
+    <div class="option-item">
+        <span>Currency Symbol</span>
+        <select id="currencySelect" onchange="updatePreference()">
+            <option value="₹">INR (₹)</option>
+            <option value="$">USD ($)</option>
+            <option value="€">EUR (€)</option>
+            <option value="£">GBP (£)</option>
+        </select>
+    </div>
+
+    <div class="option-item">
+        <span>Push Notifications</span>
+        <input type="checkbox" id="notifToggle" onchange="updatePreference()">
+    </div>
+</div>
+
+<div class="section-title">Insights & Suggestions</div>
+<div class="options">
+    <div id="suggestionCard" class="option-item" style="flex-direction: column; align-items: flex-start; border-left: 5px solid #2575fc;">
+        <span id="suggestionText" style="font-size: 14px; line-height: 1.5;">Analyzing your spending...</span>
+        <small id="suggestionSubtext" style="color: #888; margin-top: 5px; font-size: 11px;">Based on your recent activity</small>
+    </div>
+</div>
+
+<button class="logout-btn" onclick="logout()">Logout</button>
+
+<div class="bottom-nav">
+    <a href="dashboard.html">Home</a>
+    <a href="add.html">Add</a>
+    <a href="budget.html">Budget</a>
+    <a href="reports.html">Reports</a>
+    <a href="wallet.html">Wallet</a>
+    <a href="profile.html" class="active">Profile</a>
+</div>
+
+<script>
+    // Authentication Guard
+    if (!localStorage.getItem('token')) {
+        window.location.href = 'login.html';
+    }
+
+    const API_URL = "http://10.62.254.115:3000/api/users/profile"; // Change to 10.0.2.2 for Emulator
+
+    // Helper function to get auth headers
+    function getAuthHeaders() {
+        const token = localStorage.getItem('token');
+        return {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        };
+    }
+
+    // Inside profile.html <script>
+
+async function loadProfile() {
+    try {
+        const res = await fetch(API_URL, {
+            headers: getAuthHeaders()
+        });
+        const data = await res.json();
+        
+        document.getElementById("displayName").innerText = data.name;
+        document.getElementById("displayEmail").innerText = data.email;
+        document.getElementById("avatarLetter").innerText = data.name.charAt(0);
+        document.getElementById("currencySelect").value = data.currency;
+        document.getElementById("notifToggle").checked = data.notifications;
+
+        // NEW: Save to localStorage so other pages can see it instantly
+        localStorage.setItem("userCurrency", data.currency);
+    } catch (err) { console.log(err); }
+}
+
+async function updatePreference() {
+    const currency = document.getElementById("currencySelect").value;
+    const notifications = document.getElementById("notifToggle").checked;
+
+    // NEW: Update local memory immediately
+    localStorage.setItem("userCurrency", currency);
+
+    await fetch(API_URL, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ currency, notifications })
+    });
+}
+
+    function logout() {
+        window.location.href = "login.html";
+    }
+
+    async function loadSuggestions() {
+    const SUGGESTION_API = "http://10.62.254.115:3000/api/users/suggestions";
+    try {
+        const res = await fetch(SUGGESTION_API, {
+            headers: getAuthHeaders()
+        });
+        const data = await res.json();
+        
+        const textElement = document.getElementById("suggestionText");
+        const cardElement = document.getElementById("suggestionCard");
+        
+        textElement.innerText = data.message;
+        
+        // Change border color based on behavior
+        if(data.status === "positive") cardElement.style.borderLeftColor = "#00c896";
+        if(data.status === "warning") cardElement.style.borderLeftColor = "#ff4d6d";
+        if(data.status === "neutral") cardElement.style.borderLeftColor = "#2575fc";
+        
+    } catch (err) {
+        console.log("Suggestions error:", err);
+    }
+}
+
+// Call this inside your initial load
+    loadSuggestions();
+    loadProfile();
+</script>
+</body>
+</html>

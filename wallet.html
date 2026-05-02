@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="manifest" href="manifest.json">
+    <title>Wallets</title>
+    <style>
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: linear-gradient(180deg, #0f0f1a, #1a1a2e); color: white; min-height: 100vh; }
+        .container { padding: 20px; }
+        .header { font-size: 22px; margin-bottom: 10px; }
+        .total-balance { background: linear-gradient(135deg, #6a11cb, #2575fc); padding: 25px; border-radius: 20px; margin-bottom: 25px; }
+        .wallet-card { background: #1c1c2e; padding: 18px; border-radius: 18px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; position: relative; }
+        .wallet-info { display: flex; align-items: center; }
+        .wallet-icon { width: 45px; height: 45px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; margin-right: 15px; }
+        .wallet-name { font-size: 16px; }
+        .wallet-amount { font-weight: bold; }
+        .menu { cursor: pointer; font-size: 22px; padding: 0 10px; }
+        .menu-box { position: absolute; right: 10px; top: 50px; background: #2c2c44; border-radius: 10px; display: none; flex-direction: column; z-index: 1000; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+        .menu-box button { background: none; border: none; color: white; padding: 12px 20px; cursor: pointer; text-align: left; font-size: 14px; border-bottom: 1px solid #3e3e5a; }
+        .menu-box button:last-child { border-bottom: none; }
+        .menu-box button:hover { background: #3a3a55; }
+        .add-wallet { position: fixed; bottom: 20px; right: 20px; background: linear-gradient(135deg, #6a11cb, #2575fc); width: 60px; height: 60px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 30px; text-decoration: none; color: white; box-shadow: 0 4px 15px rgba(37, 117, 252, 0.4); }
+        .empty { text-align: center; color: #888; margin-top: 40px; }
+        
+        .back-link {
+    margin-top: 30px;
+    padding-bottom: 20px;
+            }
+
+        .back-link a {
+        color: #49a09d; /* This is the teal color from your screenshot */
+        text-decoration: none;
+        font-size: 16px;
+        display: inline-flex;
+        align-items: center;
+        transition: 0.3s;
+            }
+
+        .back-link a:hover {
+      color: #2575fc; /* Slight glow effect on hover */
+     opacity: 0.8;
+            }
+        /* Popup Styles */
+        #popup { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); justify-content: center; align-items: center; z-index: 2000; }
+        .popup-content { background: #1c1c2e; padding: 25px; border-radius: 20px; width: 85%; max-width: 320px; }
+        .popup-content h3 { margin-top: 0; margin-bottom: 20px; }
+        .popup-content input { width: 100%; padding: 12px; margin-bottom: 15px; border-radius: 10px; border: none; background: #2c2c44; color: white; box-sizing: border-box; outline: none; }
+        .popup-btns { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; }
+        .popup-btns button { flex: 1; padding: 12px; border-radius: 10px; border: none; cursor: pointer; font-weight: bold; }
+        .btn-cancel { background: #3a3a55; color: white; }
+        .btn-save { background: #2575fc; color: white; }
+    </style>
+    <script src="toast.js"></script>
+</head>
+
+<body>
+
+<div class="container">
+    <div class="header">My Wallets</div>
+
+    <div class="total-balance">
+        <h2 id="totalBalance"></h2>
+        <p style="margin:0; opacity:0.8;">Total Balance</p>
+    </div>
+
+    <div id="walletList"></div>
+
+    <div class="empty" id="emptyState" style="display:none;">
+        No wallets yet 💸<br><small>Click + to add one</small>
+    </div>
+</div>
+
+<div id="popup">
+    <div class="popup-content">
+        <h3 id="popupTitle">Edit Wallet</h3>
+        
+        <div id="nameField">
+            <label style="font-size: 12px; color: #888; display: block; margin-bottom: 5px;">New Wallet Name</label>
+            <input id="popupName" type="text" placeholder="Wallet Name">
+        </div>
+
+        <div id="amountField">
+            <label style="font-size: 12px; color: #888; display: block; margin-bottom: 5px;">Update Balance</label>
+            <input id="popupAmount" type="number" placeholder="Enter Amount">
+        </div>
+
+        <div class="popup-btns">
+            <button class="btn-cancel" onclick="closePopup()">Cancel</button>
+            <button class="btn-save" onclick="savePopup()">Save Changes</button>
+        </div>
+    </div>
+</div>
+
+<div class="back-link">
+    <a href="dashboard.html">← Back to Dashboard</a>
+</div>
+
+<a href="add_wallet.html" class="add-wallet">+</a>
+
+<script>
+// Authentication Guard
+if (!localStorage.getItem('token')) {
+    window.location.href = 'login.html';
+}
+
+const userCurrency = localStorage.getItem("userCurrency") || "₹";
+
+// Update the placeholder dynamically (for the popup amount input)
+document.addEventListener("DOMContentLoaded", () => {
+    const popupAmt = document.getElementById("popupAmount");
+    if(popupAmt) popupAmt.placeholder = userCurrency + " 0";
+});
+
+const API = "http://10.62.254.115:3000/api/wallets";
+
+// Helper function to get auth headers
+function getAuthHeaders() {
+    const token = localStorage.getItem('token');
+    return {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+    };
+}
+
+let currentWalletId = null;
+let editMode = "amount"; 
+
+function getIcon(name) {
+    name = name.toLowerCase();
+    if(name.includes("cash")) return "💵";
+    if(name.includes("bank")) return "🏦";
+    if(name.includes("upi")) return "📱";
+    if(name.includes("card")) return "💳";
+    return "💰";
+}
+
+/* ================= LOAD WALLETS ================= */
+async function loadWallets() {
+    try {
+        const res = await fetch(API, {
+            headers: getAuthHeaders()
+        });
+        const data = await res.json();
+
+        const container = document.getElementById("walletList");
+        const empty = document.getElementById("emptyState");
+
+        container.innerHTML = "";
+
+        if (!data || data.length === 0) {
+            empty.style.display = "block";
+            document.getElementById("totalBalance").innerText = userCurrency + " 0";
+            return;
+        } 
+        
+        empty.style.display = "none";
+        let total = 0;
+
+        data.forEach(w => {
+            total += (Number(w.balance) || 0);
+            const isDefault = ["cash", "bank account", "upi"].includes(w.name.toLowerCase());
+            
+            const div = document.createElement("div");
+            div.className = "wallet-card";
+            div.innerHTML = `
+                <div class="wallet-info">
+                    <div class="wallet-icon" style="background:${w.color || '#2d2d44'}">
+                        ${getIcon(w.name)}
+                    </div>
+                    <div class="wallet-name">${w.name}</div>
+                </div>
+                <div>
+                    <span class="wallet-amount">${userCurrency} ${w.balance.toLocaleString()}</span>
+                    <span class="menu" onclick="event.stopPropagation(); toggleMenu('${w._id}')">⋮</span>
+                    <div class="menu-box" id="menu-${w._id}">
+                        <button onclick="openPopup('${w._id}','${w.name}',${w.balance},'amount')">Edit Amount</button>
+                        ${!isDefault ? `
+                            <button onclick="openPopup('${w._id}','${w.name}',${w.balance},'name')">Edit Name</button>
+                            <button onclick="deleteWallet('${w._id}')" style="color:#ff4d6d">Delete</button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+
+        // Update Total Balance with Currency
+        document.getElementById("totalBalance").innerText = userCurrency + " " + total.toLocaleString();
+    } catch (err) {
+        console.error("Failed to load:", err);
+    }
+}
+
+/* ================= POPUP LOGIC ================= */
+function openPopup(id, name, balance, mode) {
+    currentWalletId = id;
+    editMode = mode;
+    
+    document.getElementById("popup").style.display = "flex";
+    const nameDiv = document.getElementById("nameField");
+    const amountDiv = document.getElementById("amountField");
+
+    if (mode === "amount") {
+        document.getElementById("popupTitle").innerText = "Edit Amount";
+        nameDiv.style.display = "none";
+        amountDiv.style.display = "block";
+        document.getElementById("popupAmount").value = balance;
+    } else {
+        document.getElementById("popupTitle").innerText = "Edit Name";
+        nameDiv.style.display = "block";
+        amountDiv.style.display = "none";
+        document.getElementById("popupName").value = name;
+    }
+}
+
+function closePopup() {
+    document.getElementById("popup").style.display = "none";
+}
+
+async function savePopup() {
+    let payload = {};
+    if (editMode === "amount") {
+        payload.balance = Number(document.getElementById("popupAmount").value);
+    } else {
+        payload.name = document.getElementById("popupName").value;
+        if (!payload.name) return showToast('Please enter a name', 'error');
+    }
+
+    try {
+        const res = await fetch(`${API}/${currentWalletId}`, {
+            method: "PUT",
+            headers: getAuthHeaders(),
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            closePopup();
+            loadWallets();
+        }
+    } catch (err) {
+        showToast('Error saving data', 'error');
+    }
+}
+
+/* ================= UTILS ================= */
+function toggleMenu(id) {
+    document.querySelectorAll(".menu-box").forEach(m => {
+        if (m.id !== "menu-"+id) m.style.display = "none";
+    });
+    const menu = document.getElementById("menu-" + id);
+    menu.style.display = menu.style.display === "flex" ? "none" : "flex";
+}
+
+window.onclick = () => document.querySelectorAll(".menu-box").forEach(m => m.style.display = "none");
+
+async function deleteWallet(id) {
+    if (!confirm("Delete this wallet?")) return;
+    await fetch(`${API}/${id}`, { 
+        method: "DELETE",
+        headers: getAuthHeaders()
+    });
+    loadWallets();
+}
+
+// Start app
+fetch(API + "/init", { 
+    method: "POST",
+    headers: getAuthHeaders()
+})
+    .then(() => loadWallets())
+    .catch(() => loadWallets());
+
+</script>
+</body>
+</html>

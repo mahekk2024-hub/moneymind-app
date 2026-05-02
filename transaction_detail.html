@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="manifest" href="manifest.json">
+    <title>Transaction Detail</title>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', sans-serif;
+            background: #0f0f1a;
+            color: white;
+        }
+
+        .container {
+            padding: 20px;
+        }
+
+        .header {
+            font-size: 20px;
+            margin-bottom: 20px;
+        }
+
+        .amount {
+            text-align: center;
+            font-size: 32px;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+
+        .positive {
+            color: #00c896;
+        }
+
+        .negative {
+            color: #ff4d6d;
+        }
+
+        .detail-card {
+            background: #1c1c2e;
+            padding: 18px;
+            border-radius: 18px;
+            margin-bottom: 15px;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            font-size: 14px;
+        }
+
+        .detail-row span:first-child {
+            color: #aaa;
+        }
+
+        .actions {
+            margin-top: 30px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border-radius: 30px;
+            border: none;
+            margin-bottom: 15px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        .edit-btn {
+            background: linear-gradient(135deg, #6a11cb, #2575fc);
+            color: white;
+        }
+
+        .delete-btn {
+            background: #ff4d6d;
+            color: white;
+        }
+
+        .back {
+            margin-top: 15px;
+        }
+
+        .back a {
+            color: #49a09d;
+            text-decoration: none;
+        }
+    </style>
+    <script src="toast.js"></script>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">Transaction Details</div>
+
+    <!-- ✅ Dynamic Amount -->
+    <div class="amount" id="amount"></div>
+
+    <div class="detail-card">
+
+        <div class="detail-row">
+            <span>Title</span>
+            <span id="title"></span>
+        </div>
+
+        <div class="detail-row">
+            <span>Category</span>
+            <span id="category"></span>
+        </div>
+
+        <div class="detail-row">
+            <span>Wallet</span>
+            <span id="wallet"></span>
+        </div>
+
+        <div class="detail-row">
+            <span>Date</span>
+            <span id="date"></span>
+        </div>
+
+        <div class="detail-row">
+            <span>Note</span>
+            <span id="note"></span>
+        </div>
+
+    </div>
+
+    <div class="actions">
+        <button class="btn edit-btn" onclick="editTransaction()">Edit Transaction</button>
+        <button class="btn delete-btn" onclick="deleteTransaction()">Delete Transaction</button>
+    </div>
+
+    <div class="back">
+        <a href="dashboard.html">← Back to Dashboard</a>
+    </div>
+
+</div>
+
+<script>
+
+// Authentication Guard
+if (!localStorage.getItem('token')) {
+    window.location.href = 'login.html';
+}
+
+const API = "http://10.62.254.115:3000/api/transactions";
+
+// Helper function to get auth headers
+function getAuthHeaders() {
+    const token = localStorage.getItem('token');
+    return {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+    };
+}
+
+const userCurrency = localStorage.getItem("userCurrency") || "₹";
+
+/* ✅ GET ID FROM URL */
+const params = new URLSearchParams(window.location.search);
+const transactionId = params.get("id");
+
+/* Load transaction */
+async function loadTransaction(){
+
+if(!transactionId){
+showToast("No transaction ID found", 'error');
+return;
+}
+
+const res = await fetch(API + "/" + transactionId, {
+    headers: getAuthHeaders()
+});
+const t = await res.json();
+
+/* Fill UI */
+document.getElementById("title").innerText = t.title || t.category || "-";
+document.getElementById("category").innerText = t.category || "-";
+document.getElementById("wallet").innerText = t.wallet || "Default";
+document.getElementById("date").innerText = t.date ? new Date(t.date).toLocaleDateString() : "-";
+document.getElementById("note").innerText = t.note || "No note";
+const amountEl = document.getElementById("amount");
+
+/* Amount styling */
+if(t.type === "income"){
+amountEl.classList.add("positive");
+amountEl.innerText = "+ " + userCurrency + " " + t.amount;
+}
+else if(t.type === "expense"){
+amountEl.classList.add("negative");
+amountEl.innerText = "- " + userCurrency + " " + t.amount;
+}
+else{
+amountEl.innerText = userCurrency + " " + t.amount;
+}
+
+}
+
+
+loadTransaction();
+
+/* Delete */
+async function deleteTransaction(){
+
+if(!confirm("Delete this transaction?")) return;
+
+await fetch(API + "/" + transactionId, {
+    method: "DELETE",
+    headers: getAuthHeaders()
+});
+
+showToast("Transaction deleted successfully!", 'success');
+window.location.href = "dashboard.html";
+
+}
+
+/* Edit */
+function editTransaction(){
+window.location.href = "edit_transaction.html?id=" + transactionId;
+}
+
+console.log(transactionId);
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, max-age=0, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Login - MoneyMind</title>
+    <link rel="manifest" href="manifest.json">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            height: 100vh;
+            background-color: #121212;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #ffffff;
+        }
+
+        .login-box {
+            background-color: #1e1e1e;
+            width: 340px;
+            padding: 35px 25px;
+            border-radius: 15px;
+            box-shadow: 0 0 25px rgba(0, 0, 0, 0.6);
+            text-align: center;
+            border: 1px solid #2a2a2a;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        .login-box h2 {
+            margin-bottom: 25px;
+            color: #4CAF50;
+            font-weight: 600;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            background-color: #2a2a2a;
+            color: #fff;
+            font-size: 14px;
+            transition: 0.3s;
+        }
+
+        input::placeholder {
+            color: #888;
+        }
+
+        input:focus {
+            border-color: #4CAF50;
+            outline: none;
+            box-shadow: 0 0 6px rgba(76, 175, 80, 0.4);
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 12px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .login-btn:hover {
+            background: #43a047;
+        }
+
+        .google-btn {
+            width: 100%;
+            padding: 12px;
+            background: #2a2a2a;
+            color: #fff;
+            border: 1px solid #444;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            margin-top: 12px;
+            transition: 0.3s;
+        }
+
+        .google-btn:hover {
+            background: #333;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: #1e1e1e;
+            padding: 25px 30px;
+            border-radius: 12px;
+            text-align: center;
+            border: 1px solid #333;
+            animation: popUp 0.3s ease;
+        }
+
+        .modal-content h3 {
+            color: #4CAF50;
+            margin-bottom: 10px;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes popUp {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .forgot {
+    text-align: right;
+    margin-bottom: 15px;
+}
+
+.forgot a {
+    font-size: 13px;
+    color: #4CAF50;
+    text-decoration: none;
+    transition: 0.3s;
+}
+
+.forgot a:hover {
+    text-decoration: underline;
+}
+
+/* Toast Notifications */
+.toast {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: #333;
+    color: white;
+    padding: 15px 20px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    z-index: 9999;
+    animation: slideIn 0.3s ease;
+    max-width: 350px;
+    word-wrap: break-word;
+}
+
+.toast.success {
+    background: #4CAF50;
+    border-left: 4px solid #45a049;
+}
+
+.toast.error {
+    background: #f44336;
+    border-left: 4px solid #da190b;
+}
+
+.toast.info {
+    background: #2196F3;
+    border-left: 4px solid #0b7dda;
+}
+
+@keyframes slideIn {
+    from { transform: translateX(400px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes slideOut {
+    from { transform: translateX(0); opacity: 1; }
+    to { transform: translateX(400px); opacity: 0; }
+}
+    </style>
+</head>
+
+<body>
+
+<div class="login-box">
+    <h2>🔐 Login</h2>
+
+    <form id="loginForm">
+        <input type="email" placeholder="📧 Email" required>
+        <input type="password" placeholder="🔑 Password" required>
+
+        <div class="forgot">
+            <a href="forgot_password.html" onclick="forgotPassword()">Forgot Password?</a>
+        </div>
+
+        <button type="submit" class="login-btn">🚀 Login</button>
+    </form>
+
+    <button class="google-btn" onclick="googleLogin()">
+        🌐 Continue with Google
+    </button>
+
+    <div style="text-align: center; margin-top: 20px; font-size: 14px; color: #aaa;">
+        Don't have an account? <a href="register.html" style="color: #4CAF50; text-decoration: none; font-weight: 600;">Register</a>
+    </div>
+</div>
+
+<!-- Success Modal -->
+<!-- Success Modal -->
+<div class="modal" id="loginModal">
+    <div class="modal-content">
+        <h3>✅ Login Successful!</h3>
+        <p>🚀 Redirecting to Dashboard...</p>
+    </div>
+</div>
+
+<script>
+    const AUTH_API = 'http://10.62.254.115:3000/api/auth';
+
+    // Toast Notification Function
+    function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        
+        setTimeout(() => {
+            toast.style.animation = 'slideOut 0.3s ease';
+            setTimeout(() => toast.remove(), 300);
+        }, 3000);
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+
+        const form = document.getElementById("loginForm");
+        const modal = document.getElementById("loginModal");
+
+        form.addEventListener("submit", async function(e) {
+            e.preventDefault(); // Stop page reload
+
+            const email = form.querySelector('input[type="email"]').value;
+            const password = form.querySelector('input[type="password"]').value;
+
+            if (email.trim() === '' || password.trim() === '') {
+                showToast('❌ Email and password are required!', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${AUTH_API}/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const text = await response.text();
+                let data;
+                try {
+                    data = JSON.parse(text);
+                } catch (parseError) {
+                    console.error('Invalid JSON response:', text);
+                    showToast('❌ Server returned invalid response: ' + text, 'error');
+                    return;
+                }
+
+                if (response.ok && data.user) {
+                    // Store JWT token and user data
+                    localStorage.setItem('token', data.token);
+                    localStorage.setItem('userId', data.user._id);
+                    localStorage.setItem('userName', data.user.name);
+                    localStorage.setItem('userEmail', data.user.email);
+
+                    console.log('✅ Login successful!', data);
+                    
+                    // Show success modal
+                    modal.style.display = "flex";
+
+                    // Redirect after 1.5 seconds
+                    setTimeout(function() {
+                        window.location.href = "dashboard.html";
+                    }, 1500);
+                } else {
+                    const message = data.error || data.message || 'Login failed. Please check your credentials.';
+                    console.error('Login failed:', data);
+                    showToast('❌ ' + message, 'error');
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                showToast('❌ Connection error: ' + error.message, 'error');
+            }
+        });
+
+    });
+
+    // Google login - using simplified email entry
+    function googleLogin() {
+        const email = prompt('📧 Enter your Google email:');
+        if (!email) return;
+
+        const name = email.split('@')[0]; // Extract name from email
+
+        fetch(`${AUTH_API}/google-login`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ email, name })
+        })
+        .then(async response => {
+            const text = await response.text();
+            let data;
+            try {
+                data = JSON.parse(text);
+            } catch (parseError) {
+                data = { error: text || 'Invalid server response' };
+            }
+            if (response.ok && data.token) {
+                return data;
+            }
+            throw new Error(data.error || data.message || text || 'Google login failed');
+        })
+        .then(data => {
+            localStorage.setItem('token', data.token);
+            localStorage.setItem('userId', data.user._id);
+            localStorage.setItem('userName', data.user.name);
+            localStorage.setItem('userEmail', data.user.email);
+
+            console.log('✅ Google login successful!', data);
+            showToast('✅ Logged in successfully!', 'success');
+            
+            setTimeout(() => {
+                window.location.href = "dashboard.html";
+            }, 500);
+        })
+        .catch(error => {
+            console.error('Google login error:', error);
+            showToast('❌ ' + error.message, 'error');
+        });
+    }
+
+    function forgotPassword() {
+    showToast('🔐 Password recovery feature coming soon!', 'info');
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,488 @@
+<!DOCTYPE html> 
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<title>Add Expense</title>
+
+<style>
+body { margin: 0; font-family: 'Segoe UI', sans-serif; background: #0f0f1a; color: white; }
+.container { padding: 20px; padding-bottom: 80px; }
+.header { font-size: 22px; margin-bottom: 25px; }
+.header {
+    font-size: 22px;
+    margin-top: 0;      /* Remove top gap */
+    margin-bottom: 15px; /* Tighten bottom gap */
+}
+
+.amount-box input {
+    width: 100%;
+    padding: 20px;
+    font-size: 32px; /* Large font */
+    text-align: center;
+    border-radius: 20px;
+    border: none; /* Removes the white border */
+    background: #1c1c2e; /* Dark background */
+    color: white;
+    font-weight: bold;
+    outline: none; /* Removes the blue highlight when clicking */
+    display: block;
+    box-sizing: border-box;
+}
+
+/* Removes the tiny arrows up/down for a cleaner look */
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+.balance-info {
+    margin-top: 0;
+    margin-bottom: 15px;
+}
+.form-group { margin-bottom: 18px; }
+.form-group select, .form-group input { width: 100%; padding: 14px; border-radius: 15px; border: none; background: #1c1c2e; color: white; box-sizing: border-box; }
+.save-btn { width: 100%; padding: 16px; border-radius: 30px; border: none; background: linear-gradient(135deg, #6a11cb, #2575fc); color: white; font-size: 16px; font-weight: bold; cursor: pointer; }
+.save-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+</style>
+</head>
+
+<body>
+
+<script src="toast.js"></script>
+
+<div class="container">
+    <div class="header">Add Expense</div>
+
+    <div class="amount-box">
+    <input id="amount" type="number" placeholder="₹ 0" 
+           oninput="checkAmount(); checkBudget(document.getElementById('category').value === 'Budget' ? document.getElementById('budgetSelect').value : document.getElementById('category').value)">
+</div>
+
+    <p id="walletBalance" class="balance-info">Available: <span id="curSym"></span></p>
+
+    <div class="form-group">
+        <select id="wallet">
+            <option>Loading wallets...</option>
+        </select>
+    </div>
+
+    <div class="form-group" style="margin-bottom: 10px;"> <select id="category" onchange="handleCategoryChange(this.value)">
+        <option value="Food">Food</option>
+        <option value="Transport">Transport</option>
+        <option value="Shopping">Shopping</option>
+        <option value="Bills">Bills</option>
+        <option value="Budget">Budgets</option> 
+        <option value="Other">Other</option>
+    </select>
+    
+    <div id="budgetContainer" style="display:none; margin-top:10px;">
+        <select id="budgetSelect" onchange="checkBudget(this.value)" style="width: 100%; padding: 14px; border-radius: 15px; border: none; background: #1c1c2e; color: white;">
+            <option>Loading budgets...</option>
+        </select>
+        
+        <div id="budgetAlert" style="font-size: 13px; margin-top: 10px; font-weight: 500; display: none; padding-left: 5px;"></div>
+    </div>
+    <input type="text" id="customCategory" placeholder="Enter custom category" style="display:none; margin-top:10px;">
+</div>
+
+    <div class="form-group">
+        <input id="date" type="date">
+    </div>
+
+    <div class="form-group">
+        <input id="note" type="text" placeholder="Note">
+    </div>
+
+    <button class="save-btn" id="saveBtn" onclick="addExpense()">Add Expense</button>
+</div>
+
+<script>
+
+    // Authentication Guard
+    if (!localStorage.getItem('token')) {
+        window.location.href = 'login.html';
+    }
+
+    // Get currency from local storage, default to ₹ if not set
+const userCurrency = localStorage.getItem("userCurrency") || "₹";
+
+// This updates the placeholder as soon as the page loads
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("amount").placeholder = userCurrency + " 0";
+    document.getElementById("curSym").innerText = userCurrency;
+    setCategoryFromUrl();
+});
+
+const API = "http://10.62.254.115:3000/api/transactions";
+const WALLET_API = "http://10.62.254.115:3000/api/wallets";
+const BUDGET_API = "http://10.62.254.115:3000/api/budgets";
+
+let wallets = [];
+let currentBalance = 0;
+
+// Helper function to get auth headers
+function getAuthHeaders() {
+    const token = localStorage.getItem('token');
+    return {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+    };
+}
+
+/* DEFAULT DATE */
+document.getElementById("date").valueAsDate = new Date();
+
+/* CATEGORY SYNC WITH BUDGET PAGE */
+const categorySelect = document.getElementById("category");
+const customInput = document.getElementById("customCategory");
+
+// Check URL for category passed from budget.html
+const params = new URLSearchParams(window.location.search);
+const catFromUrl = params.get('cat');
+let targetBudgetCategory = catFromUrl ? catFromUrl.trim() : null;
+
+function setCategoryFromUrl() {
+    if (!targetBudgetCategory) return;
+
+    // If budget category is passed from budget view, use Budget mode and pre-select it.
+    if (targetBudgetCategory.length > 0) {
+        categorySelect.value = "Budget";
+        handleCategoryChange("Budget");
+    }
+}
+
+/* Helper to handle UI changes and Budget Check at once */
+function handleCategoryChange(val) {
+    const customInput = document.getElementById("customCategory");
+    const budgetContainer = document.getElementById("budgetContainer");
+    const alertDiv = document.getElementById("budgetAlert");
+
+    // Reset everything
+    customInput.style.display = "none";
+    budgetContainer.style.display = "none";
+    alertDiv.style.display = "none";
+
+    if (val === "Other") {
+        customInput.style.display = "block";
+    } else if (val === "Budget") {
+        budgetContainer.style.display = "block";
+        loadBudgets(); 
+    } else {
+        // Standard categories
+        checkBudget(val);
+        // If standard categories need to show alert, move alertDiv 
+        // back to the parent form-group or keep it visible here.
+        alertDiv.style.display = "block"; 
+    }
+}
+/* Modify your loadBudgets to trigger checkBudget after data arrives */
+async function loadBudgets() {
+    try {
+        const res = await fetch(BUDGET_API, {
+            headers: getAuthHeaders()
+        });
+        const data = await res.json();
+        const bSelect = document.getElementById("budgetSelect");
+        bSelect.innerHTML = "";
+
+        if (data.length === 0) {
+            bSelect.innerHTML = "<option value=''>No budgets found</option>";
+            return;
+        }
+
+        data.forEach(b => {
+            const option = document.createElement("option");
+            option.value = b.category;
+            const displayLimit = b.amount || b.limit || "0"; 
+            option.textContent = `${b.category} (Limit: ${userCurrency}${displayLimit})`;
+            bSelect.appendChild(option);
+        });
+
+        if (targetBudgetCategory) {
+            const matchedOption = Array.from(bSelect.options).find(opt => opt.value === targetBudgetCategory);
+            if (matchedOption) {
+                bSelect.value = targetBudgetCategory;
+            }
+        }
+
+        // Auto-check the selected budget or first budget in the list
+        if (bSelect.value) {
+            checkBudget(bSelect.value);
+        }
+
+    } catch (err) {
+        console.error("Load budgets error:", err);
+    }
+}
+
+/* Ensure checkBudget accounts for the current typing amount */
+async function checkBudget(selectedCategory) {
+    const alertDiv = document.getElementById("budgetAlert");
+    const amountInput = Number(document.getElementById("amount").value) || 0;
+    
+    if (!selectedCategory || selectedCategory === "Loading budgets...") {
+        alertDiv.style.display = "none";
+        return;
+    }
+
+    try {
+        const [budgetRes, transRes] = await Promise.all([
+            fetch(BUDGET_API, { headers: getAuthHeaders() }),
+            fetch(API, { headers: getAuthHeaders() })
+        ]);
+
+        const budgets = await budgetRes.json();
+        const transactions = await transRes.json();
+        const budget = budgets.find(b => b.category === selectedCategory);
+
+        if (budget) {
+            const spent = transactions
+                .filter(t => t.type === "expense" && t.category === selectedCategory)
+                .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+            const totalProjected = spent + amountInput;
+            const budgetLimit = budget.amount || budget.limit || 0;
+            const remaining = budgetLimit - totalProjected;
+
+            alertDiv.style.display = "block";
+            
+            if (totalProjected > budgetLimit) {
+                alertDiv.style.color = "#ff4d6d";
+                alertDiv.innerHTML = `⚠️ Over Budget! Spent: ${userCurrency}${spent.toLocaleString()} + Now: ${userCurrency}${amountInput.toLocaleString()} = ${userCurrency}${totalProjected.toLocaleString()} (Limit: ${userCurrency}${budgetLimit.toLocaleString()})`;
+            } else {
+                alertDiv.style.color = "#00c896";
+                alertDiv.innerHTML = `✅ Within Budget. Remaining: ${userCurrency}${remaining.toLocaleString()}`;
+            }
+        } else {
+            alertDiv.style.display = "none";
+        }
+    } catch (err) {
+        alertDiv.style.display = "none";
+    }
+}
+/* LOAD WALLETS - Logic preserved but made more robust */
+async function loadWallets(){
+    try {
+        // Ensure wallets are initialized first
+        await fetch(WALLET_API + "/init", { 
+            method:"POST",
+            headers: getAuthHeaders()
+        });
+        const res = await fetch(WALLET_API, {
+            headers: getAuthHeaders()
+        });
+        const data = await res.json();
+
+        wallets = data;
+        const select = document.getElementById("wallet");
+        select.innerHTML = "";
+
+        if(data.length === 0) {
+            select.innerHTML = "<option>No Wallets Found</option>";
+            return;
+        }
+
+        data.forEach(w => {
+            const option = document.createElement("option");
+            option.value = w._id;
+            option.textContent = `${w.name} (${userCurrency} ${w.balance})`;
+            select.appendChild(option);
+        });
+
+        updateBalance();
+    } catch (err) {
+        console.error("Load wallets error:", err);
+    }
+}
+
+/* UPDATE BALANCE - Logic preserved */
+function updateBalance(){
+    const walletId = document.getElementById("wallet").value;
+    const wallet = wallets.find(w => w._id === walletId);
+    currentBalance = wallet ? wallet.balance : 0;
+
+    const balanceText = document.getElementById("walletBalance");
+    balanceText.innerText = "Available: " + userCurrency + " " + currentBalance;
+    checkAmount();
+}
+
+/* LIVE CHECK - Logic preserved */
+function checkAmount(){
+    const amountInput = document.getElementById("amount").value;
+    const amount = Number(amountInput);
+    const btn = document.getElementById("saveBtn");
+    const balanceText = document.getElementById("walletBalance");
+
+    if (amountInput === "" || amount <= 0) {
+        btn.disabled = false; // Allow click to show alert
+        balanceText.classList.remove("balance-error");
+    } else if (amount > currentBalance) {
+        btn.disabled = true;
+        balanceText.classList.add("balance-error");
+        balanceText.innerText = "Insufficient balance ❌";
+    } else {
+        btn.disabled = false;
+        balanceText.classList.remove("balance-error");
+        balanceText.innerText = "Available: " + userCurrency + " " + currentBalance;
+    }
+}
+
+/* EVENTS */
+document.getElementById("wallet").addEventListener("change", updateBalance);
+document.getElementById("amount").addEventListener("input", checkAmount);
+
+/* ADD EXPENSE - Updated with Budget Logic */
+async function addExpense() {
+    const amount = Number(document.getElementById("amount").value);
+    const walletId = document.getElementById("wallet").value;
+    const note = document.getElementById("note").value;
+    const date = document.getElementById("date").value;
+    const btn = document.getElementById("saveBtn");
+
+    if (!amount || amount <= 0) {
+        showToast('Enter valid amount', 'error');
+        return;
+    }
+
+    let category = categorySelect.value;
+    if (category === "Other") {
+        category = customInput.value.trim();
+    } else if (category === "Budget") {
+        category = document.getElementById("budgetSelect").value;
+    }
+
+    if (!category || category === "Budget" || category === "Loading budgets...") {
+        showToast('Please select a specific category or budget', 'error');
+        return;
+    }
+    // ---------------------------------
+
+    btn.disabled = true;
+    btn.innerText = "Saving...";
+
+    try {
+        const response = await fetch(API + "/expense", {
+            method: "POST",
+            headers: getAuthHeaders(),
+            body: JSON.stringify({
+                type: "expense",
+                amount,
+                category,
+                note,
+                date,
+                wallet: walletId
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.error) {
+            showToast(data.error, 'error');
+            btn.disabled = false;
+            btn.innerText = "Add Expense";
+            return;
+        }
+
+        if (data.budgetExceeded) {
+            showToast('⚠️ Budget exceeded for this category!', 'warning');
+        }
+
+        showToast('Expense Added', 'success');
+        window.location.href = "dashboard.html";
+    } catch (err) {
+        console.error(err);
+        showToast('Server Error', 'error');
+        btn.disabled = false;
+        btn.innerText = "Add Expense";
+    }
+}
+
+
+async function loadBudgets() {
+    try {
+        const res = await fetch(BUDGET_API, {
+            headers: getAuthHeaders()
+        });
+        const data = await res.json();
+        const bSelect = document.getElementById("budgetSelect");
+        bSelect.innerHTML = "";
+
+        if (data.length === 0) {
+            bSelect.innerHTML = "<option value=''>No budgets found</option>";
+            return;
+        }
+
+        data.forEach(b => {
+            const option = document.createElement("option");
+            option.value = b.category;
+            
+            // Fix undefined: Use b.limit OR b.amount OR b.budget (whichever your schema uses)
+            const displayLimit = b.limit || b.amount || "0"; 
+            
+            option.textContent = `${b.category} (Limit: ₹${displayLimit})`;
+            bSelect.appendChild(option);
+        });
+    } catch (err) {
+        console.error("Load budgets error:", err);
+        document.getElementById("budgetSelect").innerHTML = "<option>Error loading budgets</option>";
+    }
+}
+
+
+async function checkBudget(selectedCategory) {
+    const alertDiv = document.getElementById("budgetAlert");
+    const userCurrency = localStorage.getItem("userCurrency") || "₹";
+    
+    if (!selectedCategory) {
+        alertDiv.style.display = "none";
+        return;
+    }
+
+    try {
+        // Fetch both budgets and transactions to calculate current spending
+        const [budgetRes, transRes] = await Promise.all([
+            fetch(BUDGET_API, { headers: getAuthHeaders() }),
+            fetch(API, { headers: getAuthHeaders() })
+        ]);
+
+        const budgets = await budgetRes.json();
+        const transactions = await transRes.json();
+
+        // Find the budget for the selected category
+        const budget = budgets.find(b => b.category === selectedCategory);
+
+        if (budget) {
+            // Calculate how much has already been spent in this category
+            const spent = transactions
+                .filter(t => t.type === "expense" && t.category === selectedCategory)
+                .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+            const remaining = budget.amount - spent;
+            const percent = (spent / budget.amount) * 100;
+
+            alertDiv.style.display = "block";
+            
+            if (remaining <= 0) {
+                alertDiv.style.color = "#ff4d6d"; // Red for exceeded
+                alertDiv.innerHTML = `⚠️ Budget Exceeded! (Spent ${userCurrency}${spent.toLocaleString()} of ${userCurrency}${budget.amount.toLocaleString()})`;
+            } else {
+                alertDiv.style.color = "#00c896"; // Green/Teal for safe
+                alertDiv.innerHTML = `ℹ️ ${userCurrency}${spent.toLocaleString()} spent of ${userCurrency}${budget.amount.toLocaleString()} budget (${Math.round(percent)}%)`;
+            }
+        } else {
+            // No budget set for this category
+            alertDiv.style.display = "none";
+        }
+    } catch (err) {
+        console.error("Error checking budget:", err);
+        alertDiv.style.display = "none";
+    }
+}
+
+/* START */
+loadWallets();
+</script>
+
+</body>
+</html>

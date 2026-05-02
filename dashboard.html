@@ -1,0 +1,308 @@
+    <!DOCTYPE html> 
+    <html>
+    <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- <link rel="manifest" href="manifest.json"> -->
+    <title>MoneyMind Dashboard</title>
+
+    <style>
+    *{margin:0;padding:0;}
+    body {
+        font-family: 'Segoe UI', sans-serif;
+        background: #0f0f1a;
+        color: white;
+    }
+
+    /* Header */
+    .header { padding:25px 20px 10px; }
+    .header p { color:#888; font-size:14px; }
+
+    /* Balance */
+    .balance-card {
+        margin:20px;
+        padding:25px;
+        border-radius:20px;
+        background: linear-gradient(135deg, #5f2c82, #49a09d);
+    }
+
+    /* Cards */
+    .row { display:flex; gap:15px; margin:20px; }
+    .card { flex:1; padding:20px; border-radius:18px; background:#1c1c2e; }
+    .income { border-left:4px solid #00c896; }
+    .expense { border-left:4px solid #ff4d6d; }
+
+    /* Transactions */
+    .transactions { margin:20px; }
+    .transaction-item {
+        background:#1c1c2e;
+        padding:15px;
+        border-radius:15px;
+        margin-bottom:10px;
+        display:flex;
+        justify-content:space-between;
+        cursor:pointer;
+    }
+    .transaction-item:hover{
+        transform:scale(1.02);
+        background: linear-gradient(135deg, #1d5ed6, #2f6ad1);
+    }
+    .amount-positive { color:#00c896; }
+    .amount-negative { color:#ff4d6d; }
+
+    #weeklyPopUp {
+        display: none;
+        position: fixed;
+        top: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 90%;
+        max-width: 350px;
+        background: #2575fc;
+        color: white;
+        padding: 15px;
+        border-radius: 12px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        z-index: 10000;
+        animation: slideDown 0.5s ease-out;
+    }
+
+    @keyframes slideDown {
+        from { top: -100px; opacity: 0; }
+        to { top: 20px; opacity: 1; }
+    }
+
+    .close-notif {
+        float: right;
+        cursor: pointer;
+        font-weight: bold;
+        margin-left: 10px;
+    }
+
+    /* Navbar */
+    .bottom-nav {
+        position:fixed;
+        bottom:0;
+        width:100%;
+        background:#141422;
+        display:flex;
+        justify-content:space-around;
+    }
+    .bottom-nav a {
+        flex:1;
+        text-align:center;
+        padding:10px;
+        color:#888;
+        font-size:11px;
+        text-decoration:none;
+    }
+    .bottom-nav a.active { color:#49a09d; }
+    </style>
+    </head>
+
+    <body>
+
+    <div class="header">
+        <h2>Welcome back 👋</h2>
+        <p>Here’s your financial overview</p>
+    </div>
+
+    <div class="balance-card">
+        <h3>Total Balance</h3>
+        <h1 id="balance">₹ 0</h1>
+    </div>
+
+    <div class="row">
+        <div class="card income">
+            <h4>Income</h4>
+            <p id="income">₹ 0</p>
+        </div>
+
+        <div class="card expense">
+            <h4>Expenses</h4>
+            <p id="expense">₹ 0</p>
+        </div>
+    </div>
+
+    <div class="transactions">
+        <h3>Recent Transactions</h3>
+        <div id="transactions-list"></div>
+    </div>
+
+    <div id="weeklyPopUp">
+        <span class="close-notif" onclick="this.parentElement.style.display='none'">×</span>
+        <div id="notifMessage">Checking your weekly progress...</div>
+    </div>
+
+    <div class="bottom-nav">
+        <a href="dashboard.html" class="active">Home</a>
+        <a href="add.html">Add</a>
+        <a href="budget.html">Budget</a>
+        <a href="reports.html">Reports</a>
+        <a href="wallet.html">Wallet</a>
+        <a href="profile.html">Profile</a>
+    </div>
+
+    <script>
+
+    // Authentication Guard
+    if (!localStorage.getItem('token')) {
+        window.location.href = 'login.html';
+    }
+
+    const userCurrency = localStorage.getItem("userCurrency") || "₹";
+    const WALLET_API = "http://10.62.254.115:3000/api/wallets";
+    const TXN_API = "http://10.62.254.115:3000/api/transactions";
+
+    // Helper function to get auth headers
+    function getAuthHeaders() {
+        const token = localStorage.getItem('token');
+        return {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        };
+    }
+
+/* 1. LOAD TOTAL BALANCE */
+/* 1. LOAD TOTAL BALANCE */
+function loadBalance() {
+    fetch(WALLET_API, {
+        headers: getAuthHeaders()
+    })
+        .then(res => res.json())
+        .then(data => {
+            let total = 0;
+            data.forEach(w => total += w.balance);
+            // CHANGE: Replace ₹ with userCurrency
+            document.getElementById("balance").innerText = userCurrency + " " + total.toLocaleString();
+        })
+        .catch(err => console.log("Wallet error:", err));
+}
+
+/* 2. LOAD INCOME, EXPENSE & RECENT TRANSACTIONS */
+async function loadTransactions() {
+    try {
+        const res = await fetch(TXN_API, {
+            headers: getAuthHeaders()
+        });
+        const transactions = await res.json();
+
+        // --- CALCULATION LOGIC (Fixes the Zero issue) ---
+        let totalIncome = 0;
+        let totalExpense = 0;
+
+        transactions.forEach(t => {
+            if (t.type === 'income') totalIncome += Number(t.amount);
+            else if (t.type === 'expense') totalExpense += Number(t.amount);
+        });
+
+        document.getElementById("income").innerText = userCurrency + totalIncome.toLocaleString();
+        document.getElementById("expense").innerText = userCurrency + totalExpense.toLocaleString();
+
+        // --- DISPLAY RECENT LIST (Fixes Sorting & Uncategorized) ---
+        const container = document.getElementById("transactions-list");
+        container.innerHTML = ""; 
+
+        if (transactions.length === 0) {
+            container.innerHTML = "<div style='padding:20px; color:#888;'>No transactions found.</div>";
+            return;
+        }
+
+        // Sort by date (newest first) and take top 5
+        const recent = transactions.sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
+
+        recent.forEach(t => {
+            const item = document.createElement("div");
+            item.className = "transaction-item";
+            
+            let categoryText = (t.category && t.category !== "Uncategorized") ? t.category : "Transfer";
+            const isExpense = t.type === 'expense';
+
+           item.innerHTML = `
+    <div>
+        <strong>${categoryText}</strong>
+        <div style="font-size:11px; color:#888;">${new Date(t.date).toLocaleDateString()}</div>
+    </div>
+    <span class="${isExpense ? 'amount-negative' : 'amount-positive'}">
+        ${isExpense ? '-' : '+'} ${userCurrency}${Math.abs(t.amount).toLocaleString()}
+    </span>
+`;
+            container.appendChild(item);
+        });
+    } catch (err) {
+        console.error("Transaction Error:", err);
+    }
+}
+
+/* 3. WEEKLY NOTIFICATION */
+async function showWeeklyNotification() {
+    const API = "http://10.62.254.115:3000/api/users/weekly-report"; 
+    const USER_API = "http://10.62.254.115:3000/api/users/profile";
+    
+    try {
+        // Check if user has notifications enabled
+        const userRes = await fetch(USER_API, {
+            headers: getAuthHeaders()
+        });
+        const user = await userRes.json();
+        
+        // Only show if notifications are enabled
+        if (!user.notifications) {
+            return;
+        }
+
+        const res = await fetch(API, {
+            headers: getAuthHeaders()
+        });
+        const data = await res.json();
+        const popUp = document.getElementById("weeklyPopUp");
+        const msg = document.getElementById("notifMessage");
+        
+        // Create detailed message with amount
+        let displayMessage = data.message;
+        if(data.amount) {
+            displayMessage += ` (Total: ${userCurrency}${data.amount.toLocaleString()})`;
+        }
+        
+        msg.innerText = displayMessage;
+        
+        // Set background color based on trend
+        if(data.trend === "up") {
+            // Spending increased - Red alert
+            popUp.style.background = "#ff4d6d"; 
+        } else if(data.trend === "down") {
+            // Spending decreased - Green success
+            popUp.style.background = "#00c896";
+        } else if(data.trend === "positive") {
+            // No expenses or great savings - Green
+            popUp.style.background = "#00c896";
+        } else {
+            // Neutral/Stable - Blue default
+            popUp.style.background = "#2575fc";
+        }
+        
+        popUp.style.display = "block";
+        // Auto-hide after 6 seconds
+        setTimeout(() => { popUp.style.display = 'none'; }, 6000);
+    } catch (err) {
+        console.log("Notif error:", err);
+    }
+}
+
+/* 4. INIT & REFRESH */
+function initDashboard(){
+    loadBalance();
+    loadTransactions(); // This now handles Income, Expense, and the List
+}
+
+window.onload = () => {
+    initDashboard();
+    showWeeklyNotification();
+};
+
+// Auto-refresh every 5 seconds to keep data live
+setInterval(initDashboard, 5000);
+
+    </script>
+
+    </body>
+    </html>

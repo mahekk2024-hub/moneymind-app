@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Edit Profile</title>
+    <link rel="manifest" href="manifest.json">
+    <script src="toast.js"></script>
+</head>
+<body style="background:#0f0f1a; color:white; font-family:sans-serif; padding:20px;">
+
+<h2>Edit Profile</h2>
+
+<input type="text" id="name" placeholder="Name"><br><br>
+<input type="email" id="email" placeholder="Email"><br><br>
+
+<button onclick="updateProfile()">Save</button>
+
+<script>
+// Authentication Guard
+if (!localStorage.getItem('token')) {
+    window.location.href = 'login.html';
+}
+
+const API_URL = "http://10.62.254.115:3000/api/users/profile";
+
+// Helper function to get auth headers
+function getAuthHeaders() {
+    const token = localStorage.getItem('token');
+    return {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+    };
+}
+
+// load existing data
+fetch(API_URL, {
+    headers: getAuthHeaders()
+})
+.then(res=>res.json())
+.then(data=>{
+    document.getElementById("name").value = data.name;
+    document.getElementById("email").value = data.email;
+});
+
+function updateProfile(){
+    fetch(API_URL,{
+        method:"PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+            name: document.getElementById("name").value,
+            email: document.getElementById("email").value
+        })
+    })
+    .then(()=>{
+        showToast('Profile updated successfully!', 'success');
+        window.location.href="profile.html";
+    });
+}
+</script>
+
+</body>
+</html>

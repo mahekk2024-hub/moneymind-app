@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="manifest" href="manifest.json">
+    <title>Notifications</title>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', sans-serif;
+            background: #0f0f1a;
+            color: white;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            align-items: center;
+            padding: 20px;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .back-btn {
+            margin-right: 15px;
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        /* Notification List */
+        .container {
+            padding: 0 20px 20px 20px;
+        }
+
+        .notification-card {
+            background: #1c1c2e;
+            padding: 15px;
+            border-radius: 15px;
+            margin-bottom: 15px;
+            position: relative;
+        }
+
+        .notification-title {
+            font-size: 15px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .notification-text {
+            font-size: 13px;
+            color: #aaa;
+        }
+
+        .notification-time {
+            font-size: 11px;
+            color: #666;
+            margin-top: 8px;
+        }
+
+        /* Unread dot */
+        .unread {
+            width: 8px;
+            height: 8px;
+            background: #2575fc;
+            border-radius: 50%;
+            position: absolute;
+            top: 15px;
+            right: 15px;
+        }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            margin-top: 80px;
+            color: #888;
+            font-size: 14px;
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="header">
+    <div class="back-btn" onclick="goBack()">←</div>
+    Notifications 🔔
+</div>
+
+<div class="container" id="notificationContainer">
+
+    <!-- Example Notification 1 -->
+    <div class="notification-card">
+        <div class="unread"></div>
+        <div class="notification-title">Budget Alert ⚠️</div>
+        <div class="notification-text">
+            You have used 80% of your Food budget.
+        </div>
+        <div class="notification-time">2 hours ago</div>
+    </div>
+
+    <!-- Example Notification 2 -->
+    <div class="notification-card">
+        <div class="notification-title">Savings Update 💰</div>
+        <div class="notification-text">
+            Great job! You saved ₹2,000 this week.
+        </div>
+        <div class="notification-time">Yesterday</div>
+    </div>
+
+    <!-- Example Notification 3 -->
+    <div class="notification-card">
+        <div class="unread"></div>
+        <div class="notification-title">Expense Added 🧾</div>
+        <div class="notification-text">
+            ₹350 spent on Transport.
+        </div>
+        <div class="notification-time">2 days ago</div>
+    </div>
+
+</div>
+
+<div class="empty-state" id="emptyState">
+    No notifications yet 🎉
+</div>
+
+<script>
+    // Authentication Guard
+    if (!localStorage.getItem('token')) {
+        window.location.href = 'login.html';
+    }
+
+    function goBack(){
+        window.history.back();
+    }
+
+    /* If no notifications exist */
+    function checkNotifications(){
+        const container = document.getElementById("notificationContainer");
+        const empty = document.getElementById("emptyState");
+
+        if(container.children.length === 0){
+            empty.style.display = "block";
+        }
+    }
+
+    checkNotifications();
+</script>
+
+</body>
+</html>
